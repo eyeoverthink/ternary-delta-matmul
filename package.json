@@ -1,6 +1,6 @@
 {
   "name": "@eyeoverthink/ternary-delta-matmul",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "description": "Zero-dependency incremental matrix multiplication uniting cellular grids, ternary gating (-1/0/+1), Freivalds O(N^2) Trust Gate verification, BigInt 0-error algebraic proofs, and WebCrypto Ed25519 receipts.",
   "license": "Apache-2.0",
@@ -39,7 +39,7 @@
     "access": "public"
   },
   "scripts": {
-    "test": "node --test test/matmul.test.js",
+    "test": "node --test test/matmul.test.js test/review-2026-12-04.test.js",
     "benchmark": "node scripts/benchmark.mjs"
   },
   "engines": {
