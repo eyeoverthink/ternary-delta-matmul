@@ -15,6 +15,7 @@
   "files": [
     "src/",
     "scripts/",
+    "test/",
     "README.md",
     "LICENSE"
   ],
