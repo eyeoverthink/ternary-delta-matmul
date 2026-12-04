@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ternary Delta Matmul v1.0.0 — Incremental Matrix Multiplication &amp; Trust Gate</title>
+  <title>Ternary Delta Matmul v2.0.0 — Incremental Matrix Multiplication &amp; Trust Gate</title>
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <style>
     :root {
@@ -71,7 +71,7 @@
   <div class="shell">
     <header class="card">
       <div>
-        <h1>Ternary Delta Matmul v1.0.0 — Cellular Grid &amp; Trust Gate</h1>
+        <h1>Ternary Delta Matmul v2.0.0 — Cellular Grid &amp; Trust Gate</h1>
         <div class="sub">Minimize computation while preserving provably correct C = A * B · Ternary Gating (-1 / 0 / +1) · Freivalds O(N²) Verification · Ed25519 Receipts</div>
       </div>
       <div class="controls">
@@ -125,7 +125,7 @@
     </section>
 
     <footer>
-      eyeoverthink/ternary-delta-matmul v1.0.0 · Apache-2.0 · Zero dependencies · Zero external network calls
+      eyeoverthink/ternary-delta-matmul v2.0.0 · Apache-2.0 · Zero dependencies · Zero external network calls
     </footer>
   </div>
 
@@ -258,7 +258,9 @@
 
     document.getElementById("btnSignReceipt").addEventListener("click", async () => {
       const receipt = await engine.sealReceipt(engine.getTernaryCounts());
-      const verified = await TernaryDeltaMatmul.verifyReceipt(receipt);
+      // Demo only: this page made the key itself, so it pins that key. A real verifier must pin a key it obtained
+      // independently of the receipt.
+      const verified = await TernaryDeltaMatmul.verifyReceipt(receipt, { expectedPublicKeys: receipt.publicKeyHex });
       updateReport({ receiptEdFx: receipt.edFxTag, outputSha256: receipt.payload.outputSha256, verified, payload: receipt.payload }, verified.ok ? "ok" : "bad");
     });
 

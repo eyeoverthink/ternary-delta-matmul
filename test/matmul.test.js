@@ -17,7 +17,7 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 test("Package parity: src/ternary-delta-matmul.js and docs/ternary-delta-matmul.js are byte-identical", (t) => {
-  assert.equal(VERSION, "1.0.0");
+  assert.equal(VERSION, "2.0.0");
   const docsPath = path.join(__dirname, "../docs/ternary-delta-matmul.js");
   if (!fs.existsSync(docsPath)) { t.skip("docs/ not included in published npm tarball"); return; }
   const a = fs.readFileSync(path.join(__dirname, "../src/ternary-delta-matmul.js"), "utf8");
@@ -146,12 +146,12 @@ test("Fail-closed NaN/Infinity gate, Freivalds O(N^2) corruption detection + aut
 
   // WebCrypto Ed25519 receipt signing & verification + tamper reject
   const receipt = await engine.sealReceipt({ op: "post-heal-verify" });
-  const verified = await TernaryDeltaMatmul.verifyReceipt(receipt);
+  const verified = await TernaryDeltaMatmul.verifyReceipt(receipt, { expectedPublicKeys: receipt.publicKeyHex });
   assert.equal(verified.ok, true);
   assert.equal(verified.signatureValid, true);
 
   const tampered = structuredClone(receipt);
   tampered.payload.freivaldsOk = false;
-  const bad = await TernaryDeltaMatmul.verifyReceipt(tampered);
+  const bad = await TernaryDeltaMatmul.verifyReceipt(tampered, { expectedPublicKeys: receipt.publicKeyHex });
   assert.equal(bad.ok, false);
 });
