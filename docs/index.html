@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ternary Delta Matmul v1.0.0 — Incremental Matrix Multiplication &amp; Trust Gate</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <style>
+    :root {
+      --bg: #060b14;
+      --panel: #0d1626;
+      --alt: #08101c;
+      --border: #1e2d44;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 14px; background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.4; }
+    .shell { max-width: 1380px; margin: 0 auto; display: grid; gap: 12px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    h1 { margin: 0; font-size: 1.15rem; color: var(--accent); }
+    .sub { color: var(--muted); font-size: 0.8rem; }
+    .pill { padding: 4px 10px; border-radius: 999px; font-family: var(--mono); font-size: 0.78rem; border: 1px solid var(--border); background: var(--alt); }
+    .pill.ok { border-color: rgba(34,197,94,0.5); color: #86efac; background: rgba(34,197,94,0.14); }
+    .pill.warn { border-color: rgba(245,158,11,0.55); color: #fde68a; background: rgba(245,158,11,0.16); }
+    .pill.bad { border-color: rgba(239,68,68,0.55); color: #fca5a5; background: rgba(239,68,68,0.16); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, input, select {
+      background: var(--alt); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 10px; font-size: 0.82rem;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: #0369a1; border-color: #0284c7; color: #fff; }
+    button.good { background: #15803d; border-color: #16a34a; color: #fff; }
+    button.danger { background: #991b1b; border-color: #dc2626; color: #fff; }
+    button.warn { background: #b45309; border-color: #d97706; color: #fff; }
+    .grids-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 1080px) { .grids-3 { grid-template-columns: 1fr; } }
+    .matrix-grid {
+      display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px;
+      font-family: var(--mono); font-size: 0.68rem;
+    }
+    .cell {
+      padding: 6px 2px; border-radius: 5px; border: 1px solid var(--border);
+      text-align: center; background: #07101d; cursor: pointer; user-select: none;
+    }
+    .cell.selected { outline: 2px solid var(--accent); background: #0c2644; font-weight: 700; }
+    .cell.state-0 { background: #111c2d; color: #94a3b8; }
+    .cell.state-1 { background: rgba(34,197,94,0.22); border-color: #22c55e; color: #86efac; font-weight: 700; }
+    .cell.state-neg1 { background: rgba(245,158,11,0.22); border-color: #f59e0b; color: #fde68a; font-weight: 700; }
+    .bench-split { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 12px; align-items: start; }
+    @media (max-width: 960px) { .bench-split { grid-template-columns: 1fr; } }
+    pre {
+      margin: 0; background: #040811; border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px; font-family: var(--mono); font-size: 0.75rem; overflow: auto; max-height: 220px;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    canvas { width: 100%; height: auto; display: block; background: #040811; border: 1px solid var(--border); border-radius: 8px; }
+    footer { text-align: center; color: var(--muted); font-size: 0.76rem; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="card">
+      <div>
+        <h1>Ternary Delta Matmul v1.0.0 — Cellular Grid &amp; Trust Gate</h1>
+        <div class="sub">Minimize computation while preserving provably correct C = A * B · Ternary Gating (-1 / 0 / +1) · Freivalds O(N²) Verification · Ed25519 Receipts</div>
+      </div>
+      <div class="controls">
+        <span id="trustBadge" class="pill ok">TRUST GATE VERIFIED</span>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="controls">
+        <label>Selected Target: <strong id="selectedCellLabel" style="font-family: var(--mono); color: var(--accent);">A[2, 3]</strong></label>
+        <label>New Value: <input id="cellValueInput" type="number" step="0.25" value="9.5" style="width: 95px;" /></label>
+        <button id="btnApplyCell" class="good">Apply Single-Cell Delta</button>
+        <button id="btnRandomCell" class="primary">Random Single-Cell Edit</button>
+        <button id="btnBatchSparse">Apply 3-Cell Sparse Batch</button>
+        <button id="btnDenseCrossover" class="warn">Trigger Dense Crossover (-1)</button>
+        <button id="btnVerifyGate">Run Freivalds O(N²) Trust Gate</button>
+        <button id="btnCorruptHeal" class="danger">Corrupt C[4,4] &amp; Auto-Heal (-1)</button>
+        <button id="btnSignReceipt">Sign Ed25519 Receipt</button>
+      </div>
+      <div id="gridSummaryLine" class="sub" style="margin-top: 8px; font-family: var(--mono);"></div>
+    </section>
+
+    <section class="grids-3">
+      <div class="card">
+        <div style="font-weight: 700; font-size: 0.86rem; margin-bottom: 6px; color: var(--accent);">Matrix A (8×8) — Click Cell to Edit</div>
+        <div id="gridA" class="matrix-grid"></div>
+      </div>
+      <div class="card">
+        <div style="font-weight: 700; font-size: 0.86rem; margin-bottom: 6px; color: var(--accent);">Matrix B (8×8) — Click Cell to Edit</div>
+        <div id="gridB" class="matrix-grid"></div>
+      </div>
+      <div class="card">
+        <div style="font-weight: 700; font-size: 0.86rem; margin-bottom: 6px; color: var(--green);">Output C = A × B (8×8 Ternary State Map)</div>
+        <div id="gridC" class="matrix-grid"></div>
+        <div class="sub" style="margin-top: 6px; font-family: var(--mono);">0 = REUSE (0 FLOPs) · +1 = DELTA_UPDATE · -1 = TRUST_FALLBACK</div>
+      </div>
+    </section>
+
+    <section class="card bench-split">
+      <div style="display: flex; flex-direction: column; gap: 8px;">
+        <div class="controls" style="justify-content: space-between;">
+          <strong style="color: var(--accent); font-size: 0.9rem;">Scalable FLOP &amp; Speedup Proof (N = 64, 128, 256)</strong>
+          <button id="btnRunBenchmark" class="good">Run Live Speedup Benchmark</button>
+        </div>
+        <pre id="opOutput"></pre>
+      </div>
+      <div>
+        <div style="font-weight: 700; font-size: 0.9rem; margin-bottom: 8px;">Single-Cell Delta vs Full O(N³) FLOPs Comparison</div>
+        <canvas id="benchCanvas" width="480" height="220"></canvas>
+      </div>
+    </section>
+
+    <footer>
+      eyeoverthink/ternary-delta-matmul v1.0.0 · Apache-2.0 · Zero dependencies · Zero external network calls
+    </footer>
+  </div>
+
+  <script type="module">
+    import {
+      TernaryDeltaMatmul,
+      fullMatmulF64,
+      seededMatrixF64,
+    } from "./ternary-delta-matmul.js";
+
+    const N = 8;
+    const engine = new TernaryDeltaMatmul({
+      M: N,
+      K: N,
+      N,
+      A: seededMatrixF64(N, N, 101),
+      B: seededMatrixF64(N, N, 202),
+    });
+
+    let selected = { matrix: "A", row: 2, col: 3 };
+    const gridAEl = document.getElementById("gridA");
+    const gridBEl = document.getElementById("gridB");
+    const gridCEl = document.getElementById("gridC");
+    const badgeEl = document.getElementById("trustBadge");
+    const canvas = document.getElementById("benchCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function renderGrids() {
+      document.getElementById("selectedCellLabel").textContent = `${selected.matrix}[${selected.row}, ${selected.col}]`;
+      const curVal = selected.matrix === "A" ? engine.A[selected.row * N + selected.col] : engine.B[selected.row * N + selected.col];
+      document.getElementById("cellValueInput").value = curVal;
+
+      gridAEl.innerHTML = "";
+      gridBEl.innerHTML = "";
+      gridCEl.innerHTML = "";
+
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const idx = r * N + c;
+
+          const ca = document.createElement("div");
+          ca.className = `cell ${selected.matrix === "A" && selected.row === r && selected.col === c ? "selected" : ""}`;
+          ca.textContent = engine.A[idx].toFixed(1);
+          ca.addEventListener("click", () => { selected = { matrix: "A", row: r, col: c }; renderGrids(); });
+          gridAEl.appendChild(ca);
+
+          const cb = document.createElement("div");
+          cb.className = `cell ${selected.matrix === "B" && selected.row === r && selected.col === c ? "selected" : ""}`;
+          cb.textContent = engine.B[idx].toFixed(1);
+          cb.addEventListener("click", () => { selected = { matrix: "B", row: r, col: c }; renderGrids(); });
+          gridBEl.appendChild(cb);
+
+          const cc = document.createElement("div");
+          const st = engine.ternaryGrid[idx];
+          const cls = st === 1 ? "state-1" : st === -1 ? "state-neg1" : "state-0";
+          cc.className = `cell ${cls}`;
+          cc.textContent = engine.C[idx].toFixed(0);
+          cc.title = `C[${r},${c}] = ${engine.C[idx].toFixed(4)} | ternary=${st}`;
+          gridCEl.appendChild(cc);
+        }
+      }
+    }
+
+    function updateReport(obj, trustState = "ok") {
+      document.getElementById("opOutput").textContent = JSON.stringify(obj, null, 2);
+      const tc = engine.getTernaryCounts();
+      document.getElementById("gridSummaryLine").textContent =
+        `Ternary Grid Counts => REUSE(0): ${tc.reuse}/${tc.totalCells} | DELTA(+1): ${tc.deltaUpdate}/${tc.totalCells} | FALLBACK(-1): ${tc.trustFallback}/${tc.totalCells} | Cumulative FLOPs saved=${engine.history.cumulativeFullEquivalentFlops > 0 ? (((engine.history.cumulativeFullEquivalentFlops - engine.history.cumulativeDeltaFlops) / engine.history.cumulativeFullEquivalentFlops) * 100).toFixed(2) : "0.00"}%`;
+      badgeEl.className = `pill ${trustState === "bad" ? "bad" : trustState === "warn" ? "warn" : "ok"}`;
+      badgeEl.textContent = trustState === "bad" ? "CORRUPTION CAUGHT & HEALED (-1)" : trustState === "warn" ? "FALLBACK ACTIVE (-1)" : "TRUST GATE VERIFIED";
+    }
+
+    document.getElementById("btnApplyCell").addEventListener("click", () => {
+      const val = Number(document.getElementById("cellValueInput").value);
+      const rep = selected.matrix === "A"
+        ? engine.updateCellA(selected.row, selected.col, val)
+        : engine.updateCellB(selected.row, selected.col, val);
+      const gate = engine.verifyWithTrustGate();
+      renderGrids();
+      updateReport({ operation: rep, freivaldsTrustGate: gate }, gate.ok ? "ok" : "warn");
+    });
+
+    document.getElementById("btnRandomCell").addEventListener("click", () => {
+      const r = Math.floor(Math.random() * N);
+      const c = Math.floor(Math.random() * N);
+      selected = { matrix: Math.random() < 0.5 ? "A" : "B", row: r, col: c };
+      const delta = Number(((Math.random() - 0.5) * 8).toFixed(2)) || 1.25;
+      const oldVal = selected.matrix === "A" ? engine.A[r * N + c] : engine.B[r * N + c];
+      const rep = selected.matrix === "A"
+        ? engine.updateCellA(r, c, Number((oldVal + delta).toFixed(2)))
+        : engine.updateCellB(r, c, Number((oldVal + delta).toFixed(2)));
+      const gate = engine.verifyWithTrustGate();
+      renderGrids();
+      updateReport({ operation: rep, freivaldsTrustGate: gate }, gate.ok ? "ok" : "warn");
+    });
+
+    document.getElementById("btnBatchSparse").addEventListener("click", () => {
+      const rep = engine.applyBatchUpdates(
+        [{ r: 1, k: 2, value: 4.5 }, { r: 5, k: 2, value: -3.5 }],
+        [{ k: 2, c: 6, value: 7.0 }],
+      );
+      const gate = engine.verifyWithTrustGate();
+      renderGrids();
+      updateReport({ operation: rep, freivaldsTrustGate: gate }, gate.ok ? "ok" : "warn");
+    });
+
+    document.getElementById("btnDenseCrossover").addEventListener("click", () => {
+      const denseA = [];
+      for (let r = 0; r < N; r++) {
+        for (let k = 0; k < 4; k++) denseA.push({ r, k, value: ((r + k) % 5) - 2 });
+      }
+      const rep = engine.applyBatchUpdates(denseA, []);
+      const gate = engine.verifyWithTrustGate();
+      renderGrids();
+      updateReport({ operation: rep, freivaldsTrustGate: gate }, "warn");
+    });
+
+    document.getElementById("btnVerifyGate").addEventListener("click", () => {
+      const gate = engine.verifyWithTrustGate();
+      renderGrids();
+      updateReport({ freivaldsTrustGate: gate }, gate.ok ? "ok" : "bad");
+    });
+
+    document.getElementById("btnCorruptHeal").addEventListener("click", () => {
+      engine.corruptCacheCellForTest(4, 4, 25.0);
+      const gate = engine.verifyWithTrustGate({ autoHeal: true });
+      renderGrids();
+      updateReport({ event: "INJECTED_C[4,4]+=25.0 -> FREIVALDS_CAUGHT_AND_AUTO_HEALED", gate }, "bad");
+    });
+
+    document.getElementById("btnSignReceipt").addEventListener("click", async () => {
+      const receipt = await engine.sealReceipt(engine.getTernaryCounts());
+      const verified = await TernaryDeltaMatmul.verifyReceipt(receipt);
+      updateReport({ receiptEdFx: receipt.edFxTag, outputSha256: receipt.payload.outputSha256, verified, payload: receipt.payload }, verified.ok ? "ok" : "bad");
+    });
+
+    function drawBenchmarkChart(rows) {
+      ctx.fillStyle = "#040811";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "11px monospace";
+      ctx.fillText("FLOPs Saved (%) & Speedup vs Full O(N^3) Recompute", 14, 20);
+
+      const barW = 90;
+      const startX = 48;
+      const baseY = 185;
+      const maxH = 125;
+
+      rows.forEach((row, idx) => {
+        const x = startX + idx * 145;
+        // Full bar (amber)
+        ctx.fillStyle = "rgba(245, 158, 11, 0.25)";
+        ctx.strokeStyle = "#f59e0b";
+        ctx.fillRect(x, baseY - maxH, barW / 2 - 4, maxH);
+        ctx.strokeRect(x, baseY - maxH, barW / 2 - 4, maxH);
+
+        // Delta bar (emerald, logarithmic visual minimum 4px so visible)
+        const ratio = row.deltaFlops / row.fullFlops;
+        const dh = Math.max(4, Math.round(maxH * ratio));
+        ctx.fillStyle = "rgba(34, 197, 94, 0.85)";
+        ctx.fillRect(x + barW / 2, baseY - dh, barW / 2 - 4, dh);
+
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "bold 11px monospace";
+        ctx.fillText(row.size, x + 10, baseY + 18);
+        ctx.fillStyle = "#86efac";
+        ctx.font = "10px monospace";
+        ctx.fillText(`${row.flopsSavedPct}% saved`, x, baseY - maxH - 8);
+        ctx.fillText(`${row.flopReductionX}x ops`, x + barW / 2, baseY - dh - 6);
+      });
+    }
+
+    function runLiveBenchmarkUI() {
+      const sizes = [64, 128, 256];
+      const rows = [];
+      for (const s of sizes) {
+        const eng = new TernaryDeltaMatmul({ M: s, K: s, N: s, A: seededMatrixF64(s, s, s + 1), B: seededMatrixF64(s, s, s + 2) });
+        const t0 = performance.now();
+        const inc = eng.updateCellA(0, 0, eng.A[0] + 2.5);
+        const deltaMs = performance.now() - t0;
+        const trust = eng.verifyWithTrustGate();
+        const tb0 = performance.now();
+        const full = fullMatmulF64(eng.A, eng.B, s, s, s);
+        const fullMs = performance.now() - tb0;
+        let maxAbsError = 0;
+        for (let i = 0; i < full.C.length; i++) {
+          const e = Math.abs(eng.C[i] - full.C[i]);
+          if (e > maxAbsError) maxAbsError = e;
+        }
+        rows.push({
+          size: `${s}x${s}`,
+          deltaFlops: inc.deltaFlops,
+          fullFlops: inc.fullFlops,
+          flopReductionX: Number((inc.fullFlops / inc.deltaFlops).toFixed(0)),
+          flopsSavedPct: inc.flopsSavedPct,
+          deltaMs: Number(deltaMs.toFixed(3)),
+          fullMs: Number(fullMs.toFixed(3)),
+          freivaldsOk: trust.ok,
+          maxAbsError,
+        });
+      }
+      drawBenchmarkChart(rows);
+      updateReport({ status: "BENCHMARK_COMPLETE", benchmarks: rows }, "ok");
+    }
+    document.getElementById("btnRunBenchmark").addEventListener("click", runLiveBenchmarkUI);
+
+    // Initialize with one concrete single-cell delta so the grid shows +1 and 0 states immediately
+    const initialRep = engine.updateCellA(selected.row, selected.col, 9.5);
+    drawBenchmarkChart([
+      { size: "64x64", deltaFlops: 64, fullFlops: 262144, flopReductionX: 4096, flopsSavedPct: 99.9756 },
+      { size: "128x128", deltaFlops: 128, fullFlops: 2097152, flopReductionX: 16384, flopsSavedPct: 99.9939 },
+      { size: "256x256", deltaFlops: 256, fullFlops: 16777216, flopReductionX: 65536, flopsSavedPct: 99.9985 },
+    ]);
+    renderGrids();
+    updateReport({ initialSingleCellDelta: initialRep, hint: "Click Run Live Speedup Benchmark for real browser N=64..256 timing" }, "ok");
+  </script>
+</body>
+</html>
