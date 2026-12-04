@@ -23,6 +23,7 @@ For $C = A \cdot B$ ($A \in \mathbb{R}^{M \times K}$, $B \in \mathbb{R}^{K \time
 ## Quick Start
 
 ```bash
+npm install @eyeoverthink/ternary-delta-matmul
 npm test       # Runs exact BigInt 0-error proof + Float64 delta/fallback/Freivalds/Ed25519 tests
 npm run benchmark
 ```
